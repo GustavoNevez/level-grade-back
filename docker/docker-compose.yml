@@ -1,0 +1,85 @@
+services:
+  app:
+    container_name: level_grade_app
+    build:
+      context: ..
+      dockerfile: docker/php8.3/Dockerfile
+    ports:
+      - "18093:8000"
+    volumes:
+      - ../:/var/www/html
+    env_file:
+      - ../.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - level_grade_net
+
+  postgres:
+    container_name: level_grade_postgres
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_DB: level_grade
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: root
+    ports:
+      - "15433:5432"
+    volumes:
+      - level_grade_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U root -d level_grade"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - level_grade_net
+
+  pgadmin:
+    container_name: level_grade_pgadmin
+    image: dpage/pgadmin4:latest
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: root@root.com
+      PGADMIN_DEFAULT_PASSWORD: root
+    ports:
+      - "18094:80"
+    depends_on:
+      - postgres
+    networks:
+      - level_grade_net
+
+  redis:
+    container_name: level_grade_redis
+    image: redis:7-alpine
+    restart: always
+    ports:
+      - "16380:6379"
+    networks:
+      - level_grade_net
+
+  minio:
+    container_name: level_grade_minio
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: root
+      MINIO_ROOT_PASSWORD: root
+    ports:
+      - "19096:9000"
+      - "19097:9001"
+    volumes:
+      - level_grade_minio_data:/data
+    networks:
+      - level_grade_net
+
+volumes:
+  level_grade_postgres_data:
+  level_grade_minio_data:
+
+networks:
+  level_grade_net:
+    driver: bridge
