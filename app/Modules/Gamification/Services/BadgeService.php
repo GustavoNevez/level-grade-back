@@ -4,12 +4,13 @@ namespace App\Modules\Gamification\Services;
 
 use App\Modules\Athlete\Models\Athlete;
 use App\Modules\Gamification\Models\Badge;
-use App\Modules\Notification\Models\Notification;
+use App\Modules\Notification\Services\NotificationService;
 
 class BadgeService
 {
     public function __construct(
-        private readonly XpService $xpService
+        private readonly XpService $xpService,
+        private readonly NotificationService $notificationService
     ) {}
 
     public function checkAndAwardBadges(int $athleteId): void
@@ -146,15 +147,14 @@ class BadgeService
         $athlete->badges()->attach($badge->id, ['earned_at' => now()]);
         $this->xpService->credit($athlete->id, $badge->xp_reward, 'badge_unlocked', $badge->id, 'badge');
 
-        $user = $athlete->user;
-        if ($user) {
-            Notification::create([
-                'user_id' => $user->id,
-                'type' => 'badge_unlocked',
-                'title' => 'Nova conquista!',
-                'body' => "Você desbloqueou a badge: {$badge->name}",
-                'data_json' => ['badge_id' => $badge->id, 'badge_name' => $badge->name],
-            ]);
-        }
+        $this->notificationService->notifyAthleteAndParents(
+            $athlete,
+            'badge_unlocked',
+            'Nova conquista',
+            "Badge desbloqueada: {$badge->name}.",
+            'AthleteBadges',
+            ['athlete_id' => $athlete->id, 'badge_id' => $badge->id],
+            ['badge_name' => $badge->name]
+        );
     }
 }

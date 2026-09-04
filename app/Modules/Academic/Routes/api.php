@@ -15,4 +15,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
         ->where('athlete', '[0-9]+');
     Route::get('athletes/{athlete}/report-cards/{report_card}', [ReportCardController::class, 'show'])
         ->where(['athlete' => '[0-9]+', 'report_card' => '[0-9]+']);
+    Route::patch('athletes/{athlete}/report-cards/{report_card}', [ReportCardController::class, 'update'])
+        ->where(['athlete' => '[0-9]+', 'report_card' => '[0-9]+']);
+    Route::delete('athletes/{athlete}/report-cards/{report_card}', [ReportCardController::class, 'destroy'])
+        ->where(['athlete' => '[0-9]+', 'report_card' => '[0-9]+']);
 });

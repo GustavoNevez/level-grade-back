@@ -34,4 +34,22 @@ class ReportCardPolicy
 
         return $user->hasRole(['parent', 'coach', 'admin', 'super_admin']);
     }
+
+    public function update(User $user, ReportCard $reportCard): bool
+    {
+        if ($user->id === $reportCard->athlete->user_id) {
+            return true;
+        }
+
+        return $user->hasRole(['parent', 'coach', 'admin', 'super_admin']);
+    }
+
+    public function delete(User $user, ReportCard $reportCard): bool
+    {
+        if ($user->id === $reportCard->athlete->user_id) {
+            return true;
+        }
+
+        return $user->hasRole(['parent', 'coach', 'admin', 'super_admin']);
+    }
 }

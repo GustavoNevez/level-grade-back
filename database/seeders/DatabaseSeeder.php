@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             BadgesSeeder::class,
             AdminUserSeeder::class,
+            TestUsersSeeder::class,
         ]);
     }
 }

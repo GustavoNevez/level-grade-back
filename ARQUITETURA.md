@@ -1,243 +1,159 @@
-# level-grade-back – Documentação da Arquitetura
+# level-grade-back – Arquitetura Atual
 
-Documento que descreve tudo que foi implementado até o momento no projeto.
+Documento de referência do backend Laravel 11 no estado atual do projeto.
 
----
+## 1. Visão geral
 
-## 1. Visão Geral
+- API REST em `/api/v1` com resposta JSON
+- Arquitetura modular por domínio em `app/Modules`
+- Autenticação por token com Laravel Sanctum
+- Autorização com Policies + `spatie/laravel-permission`
+- Persistência principal em PostgreSQL
 
-- **Projeto**: Laravel 11 backend
-- **Arquitetura**: Modular por domínio (`app/Modules/`)
-- **API**: REST em `/api/v1/` (JSON)
-- **Autenticação**: Laravel Sanctum (tokens)
-- **Autorização**: spatie/laravel-permission (RBAC) + Policies
-- **Sem Inertia**: apenas API REST, sem painel web
+## 2. Stack e pacotes principais
 
----
+- `laravel/framework` `^11.31`
+- `laravel/sanctum` `^4.0`
+- `spatie/laravel-permission` `^6.4`
+- `guzzlehttp/guzzle` `^7.10`
+- `league/flysystem-aws-s3-v3` `^3.32`
 
-## 2. Pacotes Instalados
-
-### Composer (produção)
-
-| Pacote | Versão | Uso |
-|--------|--------|-----|
-| laravel/framework | ^11.31 | Framework base |
-| laravel/sanctum | ^4.0 | Autenticação API (tokens) |
-| spatie/laravel-permission | ^6.4 | RBAC (roles/permissions) |
-| guzzlehttp/guzzle | ^7.10 | HTTP client |
-| league/flysystem-aws-s3-v3 | ^3.32 | S3 storage |
-| ramsey/uuid | ^4.9 | UUIDs |
-
-### Autoload PSR-4
+Autoload relevante (`composer.json`):
 
 ```json
-"App\\": "app/",
-"App\\Modules\\": "app/Modules/"
+"psr-4": {
+  "App\\": "app/",
+  "App\\Modules\\": "app/Modules/",
+  "Database\\Factories\\": "database/factories/"
+}
 ```
 
----
+## 3. Organização por módulos
 
-## 3. Configuração
+Módulos carregados em `routes/api.php`:
 
-### Autenticação (`config/auth.php`)
+- `Auth`
+- `School`
+- `Athlete`
+- `Academic` (boletins)
+- `Goal`
+- `Training`
+- `Schedule`
+- `Notification`
+- `Announcement`
+- `Gamification`
 
-- **Guards**: `web` (session), `sanctum` (tokens)
-- **Provider**: `users` (Eloquent, `App\Models\User`)
+Estrutura padrão usada:
 
-### Model User (`app/Models/User.php`)
-
-- Traits: `HasApiTokens`, `HasFactory`, `HasRoles`, `Notifiable`
-- Fillable: `name`, `email`, `password`
-- Casts: `email_verified_at` (datetime), `password` (hashed)
-
-### Policies
-
-- `SchedulePolicy` registrada em `AppServiceProvider::boot()` para `Schedule`
-
----
-
-## 4. Estrutura de Pastas
-
-```
-app/
+```text
+app/Modules/NomeModulo/
 ├── Http/
-│   ├── Controllers/
-│   │   └── Controller.php          # Controller base
-│   └── Middleware/
-│       └── ForceJsonResponse.php   # Força Accept: application/json na API
+│   ├── Controllers/Api/V1/
+│   └── Requests/
 ├── Models/
-│   └── User.php
-├── Modules/
-│   ├── Auth/
-│   │   ├── Http/Controllers/Api/V1/
-│   │   │   └── AuthController.php
-│   │   └── Routes/
-│   │       └── api.php
-│   └── Schedule/
-│       ├── Http/
-│       │   ├── Controllers/Api/V1/
-│       │   │   └── ScheduleController.php
-│       │   └── Requests/
-│       │       ├── CreateScheduleRequest.php
-│       │       └── UpdateScheduleRequest.php
-│       ├── Models/
-│       │   ├── Schedule.php
-│       │   └── ScheduleSlot.php
-│       ├── Policies/
-│       │   └── SchedulePolicy.php
-│       ├── Repositories/
-│       │   ├── ScheduleRepository.php
-│       │   └── ScheduleSlotRepository.php
-│       ├── Routes/
-│       │   └── api.php
-│       └── Services/
-│           └── ScheduleService.php
-└── Providers/
-    └── AppServiceProvider.php
+├── Policies/
+├── Repositories/
+├── Routes/api.php
+└── Services/
 ```
 
----
+## 4. Bootstrap de API e autorização
 
-## 5. Rotas da API
+- Prefixo global de API: `Route::prefix('v1')` em `routes/api.php`
+- Middleware comum: `auth:sanctum` por módulo (exceto health/login/register/etc.)
+- Rate limiters em `AppServiceProvider`:
+  - `api`: `60/min` por usuário ou IP
+  - `login`: `5 tentativas / 15 minutos` por IP
+- Policies registradas em `AppServiceProvider` para:
+  - `Schedule`, `School`, `Athlete`, `ReportCard`, `Goal`, `TrainingSession`, `Notification`
 
-Todas sob o prefixo `/api/v1/`:
-
-| Método | Rota | Controller | Auth | Descrição |
-|--------|------|------------|------|-----------|
-| GET | `health` | Closure | Não | Health check |
-| POST | `auth/login` | AuthController@login | Não | Login (email, password) |
-| GET | `auth/me` | AuthController@me | Sanctum | Usuário autenticado |
-| POST | `auth/logout` | AuthController@logout | Sanctum | Logout (revoga token) |
-| GET | `schedules` | ScheduleController@index | Sanctum | Listar agendamentos |
-| POST | `schedules` | ScheduleController@store | Sanctum | Criar agendamento |
-| GET | `schedules/{id}` | ScheduleController@show | Sanctum | Ver agendamento |
-| PUT | `schedules/{id}` | ScheduleController@update | Sanctum | Atualizar agendamento |
-| DELETE | `schedules/{id}` | ScheduleController@destroy | Sanctum | Excluir agendamento |
-
----
-
-## 6. Módulo Auth
-
-### Controllers
-
-- **AuthController** (`Auth/Http/Controllers/Api/V1/AuthController.php`)
-  - `login(Request $request)`: valida email/password, retorna token + user
-  - `me(Request $request)`: retorna usuário autenticado
-  - `logout(Request $request)`: revoga token atual
-
-### Rotas
-
-- `POST auth/login` – sem auth
-- `GET auth/me`, `POST auth/logout` – dentro de `auth:sanctum`
-
----
-
-## 7. Módulo Schedule
-
-### Models
-
-- **Schedule** (`Schedule/Models/Schedule.php`)
-  - `user_id`, `title`, `description`, `scheduled_at`, `status`
-  - Relações: `user()` (belongsTo), `slots()` (hasMany)
-
-- **ScheduleSlot** (`Schedule/Models/ScheduleSlot.php`)
-  - `schedule_id`, `start_time`, `end_time`, `is_available`
-  - Relação: `schedule()` (belongsTo)
-
-### Repositories
-
-- **ScheduleRepository**: `find`, `findOrFail`, `paginate`, `getByUserId`, `create`, `update`, `delete`
-- **ScheduleSlotRepository**: `getByScheduleId`, `getAvailableByScheduleId`, `create`, `update`
-
-### Services
-
-- **ScheduleService**: `createSchedule`, `updateSchedule`, `getAvailableSlots`, `deleteSchedule`
-
-### Form Requests
-
-- **CreateScheduleRequest**: `title` (required), `description`, `scheduled_at`, `status`
-- **UpdateScheduleRequest**: mesmos campos (sometimes), `authorize` via Policy
-
-### Controllers
-
-- **ScheduleController**: CRUD completo (index, store, show, update, destroy)
-
-### Policies
-
-- **SchedulePolicy**: `viewAny`, `view`, `create`, `update`, `delete` – usuário só acessa seus próprios agendamentos
-
----
-
-## 8. Banco de Dados (Migrations)
-
-| Migração | Tabela | Descrição |
-|----------|--------|-----------|
-| `0001_01_01_000000_create_users_table` | users, password_reset_tokens, sessions | Padrão Laravel |
-| `0001_01_01_000001_create_cache_table` | cache | Padrão Laravel |
-| `0001_01_01_000002_create_jobs_table` | jobs | Padrão Laravel |
-| `2025_03_04_000001_create_schedules_table` | schedules | Agendamentos |
-| `2025_03_04_000002_create_schedule_slots_table` | schedule_slots | Slots de horário |
-
-### Tabela `schedules`
-
-- `id`, `user_id`, `title`, `description`, `scheduled_at`, `status`, `timestamps`
-
-### Tabela `schedule_slots`
-
-- `id`, `schedule_id`, `start_time`, `end_time`, `is_available`, `timestamps`
-
----
-
-## 9. Fluxo de Dados
-
-```
-Request → API Controller → Service → Repository → Model (Eloquent)
-                ↓
-         Form Request (validação)
-                ↓
-         Policy (autorização)
-```
-
----
-
-## 10. Setup Inicial (Primeira Vez)
+## 5. Setup local (primeira execução)
 
 ```bash
-composer update
+cp .env.example .env
+composer install
 php artisan vendor:publish --provider="Laravel\Sanctum\SanctumServiceProvider"
 php artisan vendor:publish --provider="Spatie\Permission\PermissionServiceProvider"
 php artisan migrate
+php artisan db:seed
+php artisan test
 ```
 
----
+Seeders principais (`DatabaseSeeder`):
 
-## 11. Como Criar um Novo Módulo
+- `RolesAndPermissionsSeeder`
+- `BadgesSeeder`
+- `AdminUserSeeder`
+- `TestUsersSeeder`
 
-1. Criar pasta `app/Modules/NomeModulo/`
-2. Criar Models em `Models/` (ou usar `app/Models/` para entidades globais)
-3. Criar Repositories em `Repositories/`
-4. Criar Services em `Services/`
-5. Criar Form Requests em `Http/Requests/`
-6. Criar API Controller em `Http/Controllers/Api/V1/`
-7. Criar `Routes/api.php` no módulo
-8. Incluir em `routes/api.php`:
+## 6. Tabela de rotas atual
 
-   ```php
-   require base_path('app/Modules/NomeModulo/Routes/api.php');
-   ```
+Todas as rotas abaixo estão sob o prefixo `/api/v1`.
 
-9. (Opcional) Criar Policy e registrar em `AppServiceProvider::boot()`
-10. (Opcional) Criar Jobs/Events/Listeners e registrar no `EventServiceProvider`
+| Método | Rota | Módulo | Auth |
+|---|---|---|---|
+| GET | `/health` | Core | Não |
+| POST | `/auth/login` | Auth | Não (`throttle:login`) |
+| POST | `/auth/register` | Auth | Não |
+| POST | `/auth/forgot-password` | Auth | Não |
+| POST | `/auth/accept-invite` | Auth | Não |
+| GET | `/auth/me` | Auth | Sanctum |
+| POST | `/auth/refresh` | Auth | Sanctum |
+| POST | `/auth/logout` | Auth | Sanctum |
+| GET | `/schools` | School | Sanctum |
+| POST | `/schools` | School | Sanctum |
+| GET | `/schools/{school}` | School | Sanctum |
+| PUT | `/schools/{school}` | School | Sanctum |
+| DELETE | `/schools/{school}` | School | Sanctum |
+| GET | `/athletes/{athlete}` | Athlete | Sanctum |
+| PUT | `/athletes/{athlete}` | Athlete | Sanctum |
+| GET | `/athletes/{athlete}/attributes` | Athlete | Sanctum |
+| PUT | `/athletes/{athlete}/attributes` | Athlete | Sanctum |
+| GET | `/athletes/{athlete}/report-cards` | Academic | Sanctum |
+| POST | `/athletes/{athlete}/report-cards` | Academic | Sanctum |
+| GET | `/athletes/{athlete}/report-cards/{report_card}` | Academic | Sanctum |
+| GET | `/goals` | Goal | Sanctum |
+| POST | `/goals` | Goal | Sanctum |
+| GET | `/goals/{goal}` | Goal | Sanctum |
+| PATCH | `/goals/{goal}/release` | Goal | Sanctum |
+| GET | `/wallet/transactions` | Goal | Sanctum |
+| GET | `/training-sessions` | Training | Sanctum |
+| POST | `/training-sessions` | Training | Sanctum |
+| GET | `/training-sessions/{training_session}` | Training | Sanctum |
+| POST | `/training-sessions/{training_session}/attendance` | Training | Sanctum |
+| GET | `/schedules` | Schedule | Sanctum |
+| POST | `/schedules` | Schedule | Sanctum |
+| GET | `/schedules/{schedule}` | Schedule | Sanctum |
+| PUT | `/schedules/{schedule}` | Schedule | Sanctum |
+| DELETE | `/schedules/{schedule}` | Schedule | Sanctum |
+| GET | `/notifications` | Notification | Sanctum |
+| PATCH | `/notifications/{notification}/read` | Notification | Sanctum |
+| GET | `/announcements` | Announcement | Sanctum |
+| POST | `/announcements` | Announcement | Sanctum |
+| GET | `/athletes/{athlete}/xp` | Gamification | Sanctum |
+| GET | `/athletes/{athlete}/badges` | Gamification | Sanctum |
+| GET | `/rankings` | Gamification | Sanctum |
 
----
+## 7. Contrato de autenticação para App/Web
 
-## 12. Arquivos de Referência
+- Roles canônicos: `admin`, `super_admin`, `coach`, `parent`, `athlete`
+- Endpoints de sessão com payload padronizado: `/auth/login`, `/auth/me`, `/auth/refresh`
+- `user.role` é serializado por prioridade canônica:
+  - `super_admin > admin > coach > parent > athlete`
+- `user.permissions` vem de `getAllPermissions()` (Spatie)
 
-| Arquivo | Função |
-|---------|--------|
-| `routes/api.php` | Carrega rotas dos módulos (health + Auth + Schedule) |
-| `config/auth.php` | Guards web e sanctum |
-| `app/Models/User.php` | HasApiTokens, HasRoles |
-| `app/Providers/AppServiceProvider.php` | Registro de SchedulePolicy |
-| `database/factories/ScheduleFactory.php` | Factory para testes |
-| `app/Models/User.php` | Traits HasApiTokens, HasRoles |
+## 8. Testes e qualidade
+
+Cobertura principal de feature:
+
+- `tests/Feature/AuthTest.php`
+- `tests/Feature/AthleteTest.php`
+- `tests/Feature/TrainingTest.php`
+- `tests/Feature/GoalTest.php`
+- `tests/Feature/ReportCardTest.php`
+
+Comando de validação da suíte:
+
+```bash
+php artisan test
+```

@@ -19,4 +19,17 @@ class WalletTransactionRepository
             ->latest()
             ->get();
     }
+
+    /**
+     * @param  array<int, int>  $athleteIds
+     */
+    public function getByAthleteIds(array $athleteIds, ?string $status = null): Collection
+    {
+        return $this->model->newQuery()
+            ->whereIn('athlete_id', $athleteIds)
+            ->when($status, fn ($query) => $query->where('status', $status))
+            ->with(['goal', 'releasedBy'])
+            ->latest()
+            ->get();
+    }
 }

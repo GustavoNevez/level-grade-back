@@ -22,6 +22,8 @@ until php artisan migrate --force; do
   sleep 2
 done
 
+php artisan db:seed --force || true
+
 exec php artisan serve \
   --host=0.0.0.0 \
   --port=8000

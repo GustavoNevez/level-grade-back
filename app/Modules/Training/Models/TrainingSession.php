@@ -4,6 +4,7 @@ namespace App\Modules\Training\Models;
 
 use App\Models\User;
 use App\Modules\School\Models\School;
+use Database\Factories\TrainingSessionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,11 @@ class TrainingSession extends Model
         'notes',
         'status',
     ];
+
+    protected static function newFactory(): TrainingSessionFactory
+    {
+        return TrainingSessionFactory::new();
+    }
 
     protected function casts(): array
     {

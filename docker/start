@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 docker compose up -d
 
 echo "Environment is up."
+echo "Front:         http://localhost:13000"
 echo "App:           http://localhost:18093"
 echo "PgAdmin:       http://localhost:18094"
 echo "MinIO API:     http://localhost:19096"

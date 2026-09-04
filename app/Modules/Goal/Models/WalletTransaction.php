@@ -13,6 +13,7 @@ class WalletTransaction extends Model
         'goal_id',
         'athlete_id',
         'amount',
+        'status',
         'released_at',
         'released_by',
     ];
@@ -20,6 +21,7 @@ class WalletTransaction extends Model
     protected function casts(): array
     {
         return [
+            'status' => 'string',
             'released_at' => 'datetime',
         ];
     }

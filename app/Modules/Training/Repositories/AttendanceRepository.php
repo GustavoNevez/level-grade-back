@@ -15,6 +15,14 @@ class AttendanceRepository
         return $this->model->newQuery()->create($data);
     }
 
+    public function findBySessionAndAthlete(int $sessionId, int $athleteId): ?Attendance
+    {
+        return $this->model->newQuery()
+            ->where('session_id', $sessionId)
+            ->where('athlete_id', $athleteId)
+            ->first();
+    }
+
     public function updateOrCreateForSession(int $sessionId, int $athleteId, array $data): Attendance
     {
         return $this->model->newQuery()->updateOrCreate(

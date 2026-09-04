@@ -17,5 +17,35 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->report(function (\Throwable $e) {
+            if ($e instanceof \Illuminate\Validation\ValidationException) {
+                return false;
+            }
+            if ($e instanceof \Illuminate\Auth\AuthenticationException) {
+                return false;
+            }
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
+                return false;
+            }
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException) {
+                return false;
+            }
+
+            try {
+                $user = auth()->user();
+                \Illuminate\Support\Facades\Log::error('[LevelGrade] ' . get_class($e), [
+                    'message'   => $e->getMessage(),
+                    'file'      => $e->getFile() . ':' . $e->getLine(),
+                    'url'       => request()->fullUrl(),
+                    'method'    => request()->method(),
+                    'user_id'   => $user?->id,
+                    'role'      => $user?->role,
+                    'school_id' => $user?->school_id,
+                ]);
+            } catch (\Throwable) {
+                // Never let the reporter throw.
+            }
+
+            return false;
+        });
     })->create();

@@ -1,4 +1,24 @@
+name: level_grade_back
+
 services:
+#   front:
+#     container_name: level_grade_front
+#     image: node:20
+#     working_dir: /usr/src/app
+#     command: sh -c "npm ci && npm run dev -- --hostname 0.0.0.0 --port 3000"
+#     environment:
+#       NEXT_PUBLIC_API_URL: http://localhost:18093/api/v1
+#     volumes:
+#       - ../../level-grade-front:/usr/src/app
+#       - level_grade_front_node_modules:/usr/src/app/node_modules
+#     ports:
+#       - "13000:3000"
+#     depends_on:
+#       - app
+#     networks:
+#       - level_grade_net
+
+
   app:
     container_name: level_grade_app
     build:
@@ -24,14 +44,14 @@ services:
     restart: always
     environment:
       POSTGRES_DB: level_grade
-      POSTGRES_USER: root
-      POSTGRES_PASSWORD: root
+      POSTGRES_USER: level_grade
+      POSTGRES_PASSWORD: secret
     ports:
       - "15433:5432"
     volumes:
       - level_grade_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U root -d level_grade"]
+      test: ["CMD-SHELL", "pg_isready -U level_grade -d level_grade"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -66,8 +86,8 @@ services:
     image: minio/minio:latest
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: root
-      MINIO_ROOT_PASSWORD: root
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
     ports:
       - "19096:9000"
       - "19097:9001"
@@ -79,6 +99,7 @@ services:
 volumes:
   level_grade_postgres_data:
   level_grade_minio_data:
+  level_grade_front_node_modules:
 
 networks:
   level_grade_net:

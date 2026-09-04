@@ -3,6 +3,7 @@
 namespace App\Modules\Gamification\Models;
 
 use App\Modules\Athlete\Models\Athlete;
+use Database\Factories\BadgeFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -20,6 +21,11 @@ class Badge extends Model
         'condition_json',
         'xp_reward',
     ];
+
+    protected static function newFactory(): BadgeFactory
+    {
+        return BadgeFactory::new();
+    }
 
     protected function casts(): array
     {

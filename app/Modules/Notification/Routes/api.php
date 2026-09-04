@@ -8,6 +8,9 @@ Route::bind('notification', fn (string $value) => Notification::findOrFail($valu
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('notifications', [NotificationController::class, 'index']);
+    Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::put('notifications/device', [NotificationController::class, 'upsertDevice']);
+    Route::delete('notifications/device', [NotificationController::class, 'deleteDevice']);
     Route::patch('notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
         ->where('notification', '[0-9]+');
 });

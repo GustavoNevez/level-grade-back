@@ -25,6 +25,19 @@ class ReportCardRepository
         return $this->model->newQuery()->create($data);
     }
 
+    public function update(int $id, array $data): ReportCard
+    {
+        $reportCard = $this->findOrFail($id);
+        $reportCard->update($data);
+
+        return $reportCard->fresh();
+    }
+
+    public function delete(int $id): void
+    {
+        $this->findOrFail($id)->delete();
+    }
+
     public function find(int $id): ?ReportCard
     {
         return $this->model->newQuery()->find($id);
@@ -33,5 +46,14 @@ class ReportCardRepository
     public function findOrFail(int $id): ReportCard
     {
         return $this->model->newQuery()->findOrFail($id);
+    }
+
+    public function getLatestByAthleteId(int $athleteId): ?ReportCard
+    {
+        return $this->model->newQuery()
+            ->where('athlete_id', $athleteId)
+            ->orderByDesc('year')
+            ->orderByDesc('created_at')
+            ->first();
     }
 }

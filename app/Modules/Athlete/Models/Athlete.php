@@ -3,6 +3,7 @@
 namespace App\Modules\Athlete\Models;
 
 use App\Models\User;
+use Database\Factories\AthleteFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,11 @@ class Athlete extends Model
         'level',
         'invite_token',
     ];
+
+    protected static function newFactory(): AthleteFactory
+    {
+        return AthleteFactory::new();
+    }
 
     public function user(): BelongsTo
     {

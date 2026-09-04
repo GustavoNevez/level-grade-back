@@ -20,6 +20,18 @@ class GoalRepository
             ->get();
     }
 
+    /**
+     * @param  array<int, int>  $athleteIds
+     */
+    public function getByAthleteIds(array $athleteIds, ?string $status = null): Collection
+    {
+        return $this->model->newQuery()
+            ->whereIn('athlete_id', $athleteIds)
+            ->when($status, fn ($query) => $query->where('status', $status))
+            ->orderBy('deadline')
+            ->get();
+    }
+
     public function find(int $id): ?Goal
     {
         return $this->model->newQuery()->find($id);
@@ -40,5 +52,10 @@ class GoalRepository
         $goal = $this->findOrFail($id);
 
         return $goal->update($data);
+    }
+
+    public function delete(int $id): void
+    {
+        $this->findOrFail($id)->delete();
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Schedule\Repositories;
 
+use App\Models\User;
 use App\Modules\Schedule\Models\Schedule;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -22,11 +23,28 @@ class ScheduleRepository
         return $this->model->newQuery()->findOrFail($id);
     }
 
-    public function paginate(int $perPage = 15): LengthAwarePaginator
+    public function paginateForActor(User $actor, int $perPage = 15, ?int $schoolId = null): LengthAwarePaginator
     {
-        return $this->model->newQuery()
+        $query = $this->model->newQuery()
             ->with(['user', 'slots'])
-            ->latest()
+            ->latest();
+
+        if ($actor->hasRole('super_admin')) {
+            if ($schoolId !== null) {
+                $query->whereHas('user', fn ($users) => $users->where('school_id', $schoolId));
+            }
+
+            return $query->paginate($perPage);
+        }
+
+        if ($actor->hasRole('admin')) {
+            return $query
+                ->whereHas('user', fn ($users) => $users->where('school_id', $actor->school_id))
+                ->paginate($perPage);
+        }
+
+        return $query
+            ->where('user_id', $actor->id)
             ->paginate($perPage);
     }
 

@@ -11,6 +11,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('goals', [GoalController::class, 'store']);
     Route::get('goals/{goal}', [GoalController::class, 'show'])
         ->where('goal', '[0-9]+');
+    Route::patch('goals/{goal}', [GoalController::class, 'update'])
+        ->where('goal', '[0-9]+');
+    Route::delete('goals/{goal}', [GoalController::class, 'destroy'])
+        ->where('goal', '[0-9]+');
     Route::patch('goals/{goal}/release', [GoalController::class, 'release'])
         ->where('goal', '[0-9]+');
     Route::get('wallet/transactions', [GoalController::class, 'walletTransactions']);

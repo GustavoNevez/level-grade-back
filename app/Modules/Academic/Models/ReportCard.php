@@ -4,6 +4,7 @@ namespace App\Modules\Academic\Models;
 
 use App\Modules\Athlete\Models\Athlete;
 use App\Models\User;
+use Database\Factories\ReportCardFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +21,11 @@ class ReportCard extends Model
         'avg_grade',
         'inserted_by',
     ];
+
+    protected static function newFactory(): ReportCardFactory
+    {
+        return ReportCardFactory::new();
+    }
 
     protected function casts(): array
     {

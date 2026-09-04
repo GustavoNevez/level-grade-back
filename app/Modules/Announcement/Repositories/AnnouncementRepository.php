@@ -26,4 +26,12 @@ class AnnouncementRepository
     {
         return $this->model->newQuery()->create($data);
     }
+
+    public function update(int $id, array $data): Announcement
+    {
+        $announcement = $this->model->newQuery()->findOrFail($id);
+        $announcement->update($data);
+
+        return $announcement->fresh();
+    }
 }

@@ -10,6 +10,7 @@ use App\Modules\Schedule\Repositories\ScheduleRepository;
 use App\Modules\Schedule\Services\ScheduleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class ScheduleController extends Controller
 {
@@ -25,8 +26,10 @@ class ScheduleController extends Controller
     {
         $this->authorize('viewAny', Schedule::class);
 
-        $schedules = $this->scheduleRepository->paginate(
-            $request->integer('per_page', 15)
+        $schedules = $this->scheduleRepository->paginateForActor(
+            $request->user(),
+            $request->integer('per_page', 15),
+            $this->resolveSchoolScope($request)
         );
 
         return response()->json($schedules);
@@ -41,6 +44,7 @@ class ScheduleController extends Controller
             $request->validated(),
             $request->user()->id
         );
+        $schedule->loadMissing(['user', 'slots']);
 
         return response()->json($schedule, 201);
     }
@@ -66,6 +70,7 @@ class ScheduleController extends Controller
             $schedule,
             $request->validated()
         );
+        $schedule->loadMissing(['user', 'slots']);
 
         return response()->json($schedule);
     }
@@ -80,5 +85,28 @@ class ScheduleController extends Controller
         $this->scheduleService->deleteSchedule($schedule);
 
         return response()->json(null, 204);
+    }
+
+    private function resolveSchoolScope(Request $request): ?int
+    {
+        $actor = $request->user();
+
+        if ($actor->hasRole('super_admin')) {
+            $requestedSchoolId = $request->integer('school_id');
+
+            return $requestedSchoolId > 0 ? $requestedSchoolId : null;
+        }
+
+        if (! $actor->hasRole('admin')) {
+            return null;
+        }
+
+        if ($actor->school_id === null) {
+            throw ValidationException::withMessages([
+                'school_id' => ['Authenticated admin must be associated with a school.'],
+            ]);
+        }
+
+        return (int) $actor->school_id;
     }
 }

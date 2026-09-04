@@ -19,6 +19,14 @@ class NotificationRepository
             ->get();
     }
 
+    public function getUnreadCountByUserId(int $userId): int
+    {
+        return $this->model->newQuery()
+            ->where('user_id', $userId)
+            ->whereNull('read_at')
+            ->count();
+    }
+
     public function markAsRead(int $notificationId): bool
     {
         $notification = $this->model->newQuery()->findOrFail($notificationId);

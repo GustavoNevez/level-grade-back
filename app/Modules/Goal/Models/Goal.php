@@ -3,6 +3,7 @@
 namespace App\Modules\Goal\Models;
 
 use App\Modules\Athlete\Models\Athlete;
+use Database\Factories\GoalFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,11 @@ class Goal extends Model
         'deadline',
         'status',
     ];
+
+    protected static function newFactory(): GoalFactory
+    {
+        return GoalFactory::new();
+    }
 
     public function athlete(): BelongsTo
     {

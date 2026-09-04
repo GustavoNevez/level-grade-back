@@ -3,10 +3,13 @@
 namespace App\Jobs;
 
 use App\Modules\Athlete\Models\Athlete;
-use App\Modules\Notification\Models\Notification;
+use App\Modules\Notification\Services\NotificationService;
+use App\Modules\Report\Support\ReportExporter;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Storage;
 
 class MonthlyReportJob implements ShouldQueue
 {
@@ -14,6 +17,11 @@ class MonthlyReportJob implements ShouldQueue
 
     public function handle(): void
     {
+        /** @var ReportExporter $reportExporter */
+        $reportExporter = App::make(ReportExporter::class);
+        /** @var NotificationService $notificationService */
+        $notificationService = App::make(NotificationService::class);
+
         $lastMonth = Carbon::now()->subMonth();
         $start = $lastMonth->copy()->startOfMonth();
         $end = $lastMonth->copy()->endOfMonth();
@@ -42,23 +50,40 @@ class MonthlyReportJob implements ShouldQueue
 
             $reportData = [
                 'month' => $lastMonth->format('Y-m'),
+                'month_label' => $lastMonth->translatedFormat('F Y'),
+                'athlete_id' => $athlete->id,
+                'athlete_name' => $athlete->user?->name,
                 'presences' => $presences,
                 'grades_count' => $grades->count(),
                 'xp_gained' => $xpGained,
                 'badges_unlocked' => $badgesUnlocked,
             ];
 
-            // TODO: implementar com DomPDF - gerar PDF do relatório
+            $pdf = $reportExporter->monthlyToPdf($reportData);
+            $filePath = sprintf(
+                'reports/monthly/%s/athlete-%d.pdf',
+                $reportData['month'],
+                $athlete->id
+            );
 
-            $parentUser = $athlete->user;
-            if ($parentUser) {
-                Notification::create([
-                    'user_id' => $parentUser->id,
-                    'type' => 'monthly_report_ready',
-                    'title' => 'Relatório mensal disponível',
-                    'body' => "O relatório de {$lastMonth->translatedFormat('F Y')} do atleta está disponível.",
-                    'data_json' => $reportData,
-                ]);
+            Storage::disk('public')->put($filePath, $pdf);
+
+            $context = [
+                ...$reportData,
+                'report_path' => $filePath,
+                'report_url' => Storage::disk('public')->url($filePath),
+            ];
+
+            if ($athlete->parents()->exists()) {
+                $notificationService->notifyUsers(
+                    $athlete->parents()->get(),
+                    'monthly_report_ready',
+                    'Relatorio mensal disponivel',
+                    "O relatorio de {$lastMonth->translatedFormat('F Y')} de {$athlete->user?->name} esta pronto.",
+                    'ReportCardDetail',
+                    ['athlete_id' => $athlete->id],
+                    $context
+                );
             }
         }
     }

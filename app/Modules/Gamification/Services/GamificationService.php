@@ -5,13 +5,16 @@ namespace App\Modules\Gamification\Services;
 use App\Modules\Academic\Models\ReportCard;
 use App\Modules\Athlete\Models\Athlete;
 use App\Modules\Goal\Models\Goal;
+use App\Modules\Goal\Models\WalletTransaction;
+use App\Modules\Notification\Services\NotificationService;
 use App\Modules\Training\Models\Attendance;
 
 class GamificationService
 {
     public function __construct(
         private readonly XpService $xpService,
-        private readonly BadgeService $badgeService
+        private readonly BadgeService $badgeService,
+        private readonly NotificationService $notificationService
     ) {}
 
     public function processReportCard(Athlete $athlete, ReportCard $reportCard): void
@@ -55,7 +58,43 @@ class GamificationService
     public function processGoalAchieved(Athlete $athlete, Goal $goal): void
     {
         $goal->update(['status' => 'achieved']);
+
+        WalletTransaction::firstOrCreate(
+            [
+                'goal_id' => $goal->id,
+                'athlete_id' => $athlete->id,
+            ],
+            [
+                'amount' => $goal->reward_value,
+                'status' => 'pending',
+            ]
+        );
+
         $this->xpService->credit($athlete->id, 150, 'goal_achieved', $goal->id, 'goal');
         $this->badgeService->checkAndAwardBadges($athlete->id);
+
+        $this->notificationService->notifyAthleteAndParents(
+            $athlete,
+            'goal_achieved',
+            'Meta atingida',
+            'Uma meta foi concluida e esta pendente de liberacao na carteira.',
+            'GoalDetail',
+            ['goal_id' => $goal->id, 'athlete_id' => $athlete->id],
+            ['status' => 'achieved', 'reward_value' => $goal->reward_value]
+        );
+
+        $schoolId = $athlete->user?->school_id;
+        if ($schoolId) {
+            $this->notificationService->notifySchoolRoles(
+                $schoolId,
+                ['coach', 'admin', 'super_admin'],
+                'goal_achieved',
+                'Meta atingida',
+                'Atleta concluiu uma meta e aguarda liberacao de recompensa.',
+                'GoalDetail',
+                ['goal_id' => $goal->id, 'athlete_id' => $athlete->id],
+                ['status' => 'achieved']
+            );
+        }
     }
 }

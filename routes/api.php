@@ -20,4 +20,7 @@ Route::prefix('v1')->group(function (): void {
     require base_path('app/Modules/Notification/Routes/api.php');
     require base_path('app/Modules/Announcement/Routes/api.php');
     require base_path('app/Modules/Gamification/Routes/api.php');
+    require base_path('app/Modules/Profile/Routes/api.php');
+    require base_path('app/Modules/Report/Routes/api.php');
+    require base_path('app/Modules/Admin/Routes/api.php');
 });

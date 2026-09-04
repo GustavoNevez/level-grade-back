@@ -4,6 +4,7 @@ namespace App\Modules\Academic\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Academic\Http\Requests\CreateReportCardRequest;
+use App\Modules\Academic\Http\Requests\UpdateReportCardRequest;
 use App\Modules\Academic\Models\ReportCard;
 use App\Modules\Academic\Services\ReportCardService;
 use App\Modules\Athlete\Models\Athlete;
@@ -47,5 +48,31 @@ class ReportCardController extends Controller
         $this->authorize('view', $reportCard);
 
         return response()->json($reportCard);
+    }
+
+    public function update(UpdateReportCardRequest $request, Athlete $athlete, ReportCard $reportCard): JsonResponse
+    {
+        if ($reportCard->athlete_id !== $athlete->id) {
+            abort(404);
+        }
+
+        $this->authorize('update', $reportCard);
+
+        $updatedReportCard = $this->reportCardService->updateReportCard($reportCard, $request->validated());
+
+        return response()->json($updatedReportCard);
+    }
+
+    public function destroy(Athlete $athlete, ReportCard $reportCard): JsonResponse
+    {
+        if ($reportCard->athlete_id !== $athlete->id) {
+            abort(404);
+        }
+
+        $this->authorize('delete', $reportCard);
+
+        $this->reportCardService->deleteReportCard($reportCard);
+
+        return response()->json(['message' => 'Report card deleted']);
     }
 }

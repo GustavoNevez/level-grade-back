@@ -4,7 +4,7 @@ namespace App\Modules\Gamification\Services;
 
 use App\Modules\Athlete\Models\Athlete;
 use App\Modules\Gamification\Models\XpTransaction;
-use App\Modules\Notification\Models\Notification;
+use App\Modules\Notification\Services\NotificationService;
 
 class XpService
 {
@@ -15,6 +15,10 @@ class XpService
         4 => 2500,
         5 => 5000,
     ];
+
+    public function __construct(
+        private readonly NotificationService $notificationService
+    ) {}
 
     public function credit(
         int $athleteId,
@@ -36,20 +40,59 @@ class XpService
         $athlete->increment('xp_total', $amount);
         $athlete->refresh();
 
+        $this->notificationService->notifyAthleteAndParents(
+            $athlete,
+            'xp_credited',
+            'XP creditado',
+            "Voce recebeu {$amount} XP.",
+            'AthleteProgress',
+            ['athlete_id' => $athlete->id],
+            ['reason' => $reason, 'amount' => $amount]
+        );
+
         $newLevel = $this->calculateLevel($athlete->xp_total);
         if ($newLevel > $athlete->level) {
             $athlete->update(['level' => $newLevel]);
 
-            $user = $athlete->user;
-            if ($user) {
-                Notification::create([
-                    'user_id' => $user->id,
-                    'type' => 'level_up',
-                    'title' => 'Subiu de nível!',
-                    'body' => "Parabéns! Você alcançou o nível {$newLevel}.",
-                    'data_json' => ['level' => $newLevel, 'athlete_id' => $athleteId],
-                ]);
-            }
+            $this->notificationService->notifyAthleteAndParents(
+                $athlete,
+                'level_up',
+                'Subiu de nivel',
+                "Parabens! Nivel {$newLevel} alcançado.",
+                'AthleteProgress',
+                ['athlete_id' => $athleteId],
+                ['level' => $newLevel]
+            );
+        }
+    }
+
+    public function debit(
+        int $athleteId,
+        int $amount,
+        string $reason,
+        int|string|null $referenceId = null,
+        ?string $referenceType = null
+    ): void {
+        if ($amount <= 0) {
+            return;
+        }
+
+        $athlete = Athlete::findOrFail($athleteId);
+
+        XpTransaction::create([
+            'athlete_id' => $athleteId,
+            'amount' => -1 * $amount,
+            'reason' => $reason,
+            'reference_type' => $referenceType,
+            'reference_id' => $referenceId,
+        ]);
+
+        $newXpTotal = max(0, $athlete->xp_total - $amount);
+        $athlete->update(['xp_total' => $newXpTotal]);
+
+        $newLevel = $this->calculateLevel($newXpTotal);
+        if ($newLevel !== $athlete->level) {
+            $athlete->update(['level' => $newLevel]);
         }
     }
 

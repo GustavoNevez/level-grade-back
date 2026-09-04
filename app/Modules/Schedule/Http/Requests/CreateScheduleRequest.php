@@ -11,7 +11,7 @@ class CreateScheduleRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->hasRole(['coach', 'admin', 'super_admin']) ?? false;
     }
 
     /**

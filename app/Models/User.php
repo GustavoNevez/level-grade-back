@@ -4,6 +4,8 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -25,7 +27,10 @@ class User extends Authenticatable
         'password',
         'school_id',
         'role',
+        'active',
         'fcm_token',
+        'invite_token',
+        'invite_expires_at',
     ];
 
     /**
@@ -36,6 +41,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'invite_token',
     ];
 
     /**
@@ -47,7 +53,9 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'invite_expires_at' => 'datetime',
             'password' => 'hashed',
+            'active' => 'boolean',
         ];
     }
 
@@ -59,5 +67,20 @@ class User extends Authenticatable
     public function athlete(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(\App\Modules\Athlete\Models\Athlete::class);
+    }
+
+    public function children(): BelongsToMany
+    {
+        return $this->belongsToMany(\App\Modules\Athlete\Models\Athlete::class, 'athlete_parents', 'parent_id', 'athlete_id');
+    }
+
+    public function notificationDevices(): HasMany
+    {
+        return $this->hasMany(\App\Modules\Notification\Models\NotificationDevice::class);
+    }
+
+    public function parentInvitationHistory(): HasMany
+    {
+        return $this->hasMany(ParentInvitationHistory::class, 'parent_id');
     }
 }
